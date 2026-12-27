@@ -30,6 +30,7 @@ npm run test:video                              # video export: decodes the file
 npm run test:alien                              # Alien Forge and the Material job; ONLY=surfaces,export,panel,material,moving,stable,phone (stable needs BASE_WEB=<old dist-web/index.html>: looks from before must draw pixel-identical)
 npm run test:studio                             # Studio Forge; ONLY=forge,frames,edit,panel,add,export,nest,phone; ONLY=long renders a whole 5-minute timeline (minutes; not in the default run)
 node scripts/desktop-baseline.mjs save|compare  # desktop DOM + main-image pixel snapshot (in shots/, git-ignored)
+npm run readme:shots                            # the README's pictures -> docs/readme/ (animated WebP, from dist-web); ONLY=hero,gallery,screens,under,check
 npm run check:shaders                           # glslangValidator; not installed locally, and the CI step silently skips
 
 # The user manual (docs/manual.md), in this order; each step needs the one before.

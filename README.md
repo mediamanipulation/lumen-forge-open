@@ -1,42 +1,154 @@
+<div align="center">
+
+<img src="docs/readme/hero.webp" width="100%" alt="An Alien Forge surface, an impossible crystal, drifting while the light goes round it">
+
 # Lumen Forge
 
-A generative-image app for Windows, the web and phones, in the spirit of the 1990s
-plug-in suites that made image effects feel like play. Every effect runs as a GPU
-shader, so tweaks are instant and exports go up to 8K. Looks can move, too, and export
-as videos and GIFs. Every picture is computed from math, live on your graphics chip: there's no
-AI model inside, and nothing leaves your device.
+**Generative art from pure math, live on your GPU. No AI inside.**
 
-Try it in a browser, nothing to install: <https://mediamanipulation.com/lumen/>
+Ten forges · a ring of twelve mutations · layers and materials · motion · 8K stills, MP4 and GIF
 
-The heart of it is **the surround**. Your current image sits in the center, ringed by
-twelve mutations of it. They start gentle at the top-left and get wilder as you go
-clockwise. Click one and it takes the center, a fresh ring grows around it, and its
-ancestor drops into the lineage strip so you can always step back.
+[![Try it live](https://img.shields.io/badge/try_it-live_in_your_browser-ffbf3a?style=for-the-badge)](https://mediamanipulation.com/lumen/)
+[![The manual](https://img.shields.io/badge/manual-461_pages-6b3fd4?style=for-the-badge)](https://mediamanipulation.com/lumen/manual/)
+[![MIT license](https://img.shields.io/badge/license-MIT-1ec1a4?style=for-the-badge)](LICENSE)
 
-**The manual** tells everything the app does, with screenshots. Read it at
-<https://mediamanipulation.com/lumen/manual/> (there's a PDF there too), or click **?**
-at the right end of the app's top bar (**More › Manual** on a phone).
+![WebGL2](https://img.shields.io/badge/WebGL2-GLSL_ES_3.0-990000?logo=webgl&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React-18-087ea4?logo=react&logoColor=white)
+![Tauri](https://img.shields.io/badge/Tauri-v2-24c8db?logo=tauri&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-347_unit_·_10_browser_suites-2ea043?logo=vitest&logoColor=white)
 
-## The forges
+</div>
 
-| Key | Forge | What it makes |
-|---|---|---|
-| 1 | **Gradient Lab** | Linear, radial, angular, diamond, wave and star sweeps, with twist and noise distortion |
-| 2 | **Spheroid Forge** | Lit orbs with gloss, rim glow, glass refraction and drop shadows, in scatter, grid, orbit or cluster layouts |
-| 3 | **Texture Forge** | Domain-warped noise in clouds, ridged, billow, marble, cells and wood styles, with relief lighting and an endless zoom. It can also warp, light or blend a picture of another forge's look, or an image of your own |
-| 4 | **Fractal Forge** | Mandelbrot, Burning Ship and Tricorn, each with Julia mode, powers 2–6 and orbit-trap coloring |
-| 5 | **Signal Rain** | Smeared-video streaks: dashed, ragged, haloed lines over a blotchy backdrop, with pixelate, compression blocks, posterize and screen lines |
-| 6 | **Fluid Lab** | Soft gradient blobs in a fluid you stir. Six material buttons (Water, Honey, Ketchup, Oobleck, Toothpaste, Slime) set five dials: Thickness, Stir response, Memory, Yield and Springiness |
-| 7 | **Layer Forge** | Up to six layers, each a forge's look or an image, blended and set to bend, mask, light or recolor what's below, or to turn it into a material (oil paint, chrome, wet stone and more) |
-| 8 | **Animation Forge** | Any look with its dials set in motion: each dial can sway, cycle, pulse or wander |
-| 9 | **Studio Forge** | Looks cut together on a timeline: five tracks, nine transitions, up to 5 minutes, exported as one video (desktop only) |
-| 0 | **Alien Forge** | Surfaces from unusual mathematics, lit as relief: Zircon, Seven-sided space, Impossible crystal, Braided roots, Innards, Twin spiral, Singing plate and Bubble lace, with eight skins to dress them |
+## The ring
 
-The forges color through one shared gradient editor. Click the bar to add a stop, drag
-a stop to move it, or pull it down off the bar to remove it. Eight palettes are a click
-away.
+<table>
+<tr>
+<td><img src="docs/readme/app-desktop.webp" width="600" alt="The desktop app: an Alien Forge crystal in the middle, ringed by twelve mutations of it, with its dials on the right"></td>
+<td><img src="docs/readme/app-phone.webp" width="174" alt="The phone layout: four mutations above the crystal, with Undo, Save, Library, Play, Mutate, Share and More below"></td>
+</tr>
+</table>
 
-## Controls
+Your picture sits in the middle, ringed by twelve mutations that run from gentle to wild. Click
+one and it takes the middle, and a fresh ring grows around it. Pick, nudge, keep: no drawing, no
+prompts. It runs in a browser, on a phone, or as a Windows app.
+
+## Ten forges
+
+<table>
+<tr>
+<td width="50%"><img src="docs/readme/forge-alien.webp" width="100%" alt="Alien Forge: braided roots in gold, the light going round"><br><b>Alien Forge</b> <code>0</code><br>Surfaces from stranger math, lit as relief: crystals that never repeat, space tiled with seven-sided plates, bubbles packed between bubbles. Eight surfaces, eight skins.</td>
+<td width="50%"><img src="docs/readme/forge-gradient.webp" width="100%" alt="Gradient Lab: a twisted spiral sweep in aurora colors, flowing"><br><b>Gradient Lab</b> <code>1</code><br>Linear, radial, angular, diamond, wave and star sweeps, twisted and distorted by noise.</td>
+</tr>
+<tr>
+<td><img src="docs/readme/forge-textures.webp" width="100%" alt="Texture Forge: gold cells lit as relief, evolving"><br><b>Texture Forge</b> <code>3</code><br>Domain-warped noise (clouds, ridged, billow, marble, cells, wood) lit as relief, with an endless zoom.</td>
+<td><img src="docs/readme/forge-layers.webp" width="100%" alt="Layer Forge: glass orbs bending a carved star beneath them"><br><b>Layer Forge</b> <code>7</code><br>Up to six layers, each a look or your own photo, blended or set to bend, mask, light, recolor or become a material.</td>
+</tr>
+<tr>
+<td><img src="docs/readme/forge-animate.webp" width="100%" alt="Animation Forge: a Julia set morphing as its two dials sway"><br><b>Animation Forge</b> <code>8</code><br>Any look with its dials swaying, cycling, pulsing or wandering. Here a Julia set's two dials sway a quarter turn apart.</td>
+<td><img src="docs/readme/forge-studio.webp" width="100%" alt="Studio Forge: a timeline of looks playing, with cuts and transitions"><br><b>Studio Forge</b> <code>9</code><br>Looks cut together on a timeline: five tracks, nine transitions, up to five minutes, exported as one video.</td>
+</tr>
+<tr>
+<td><img src="docs/readme/forge-fractals.webp" width="100%" alt="Fractal Forge: a neon Julia set, its colors cycling"><br><b>Fractal Forge</b> <code>4</code><br>Mandelbrot, Burning Ship and Tricorn, each with a Julia mode, powers 2 to 6 and orbit traps.</td>
+<td><img src="docs/readme/forge-spheroids.webp" width="100%" alt="Spheroid Forge: a cluster of glossy neon orbs floating"><br><b>Spheroid Forge</b> <code>2</code><br>Lit orbs with gloss, rim glow, glass refraction and shadows.</td>
+</tr>
+<tr>
+<td><img src="docs/readme/forge-streaks.webp" width="100%" alt="Signal Rain: falling streaks of light on dark blue"><br><b>Signal Rain</b> <code>5</code><br>Smeared-video streaks over a blotchy backdrop, with pixelate, compression blocks and screen lines.</td>
+<td><img src="docs/readme/forge-fluid.webp" width="100%" alt="Fluid Lab: soft green blobs in a slime-colored fluid"><br><b>Fluid Lab</b> <code>6</code><br>A fluid simulated on the GPU that you stir by dragging, in six materials from water to oobleck.</td>
+</tr>
+</table>
+
+<img src="docs/readme/app-studio.webp" width="100%" alt="Studio Forge in the desktop app: the frame above a timeline of fourteen clips on five tracks">
+
+## Under the hood
+
+```mermaid
+flowchart LR
+  G["A look: dials, gradient, seed"] --> V["Shader variant: MOTION, PICTURE, LAYERS n, SURFACE n"]
+  S["Its sources: looks inside the look"] --> P["Pictures: mipmapped textures, 16-bit for relief"]
+  P --> V
+  C["The clock: whole cycles per loop"] --> V
+  V --> R(("One WebGL2 context"))
+  R --> M["Main view and 12 tiles, by priority"]
+  R --> T["renderTiled: 1024 px tiles, gl.finish after each"]
+  T --> X["PNG or JPEG up to 8K"]
+  T --> W["MP4 and WebM through WebCodecs, GIF through gifenc"]
+```
+
+Every forge is a list of dials and a fragment shader. Each dial becomes a uniform, and the shader
+is compiled in the variant the look needs, so a look that doesn't move, nest or layer runs the
+plain shader it always did.
+
+### An endless zoom
+
+<img src="docs/readme/dive.webp" width="512" alt="Texture Forge diving into lagoon-colored noise without end">
+
+Texture Forge zooms without limit. The view's center is a BigInt in fixed point, and the CPU hands
+the shader each visible octave's exact lattice offset, so float32 never runs out of digits. The
+noise's seed offset is read back from the GPU instead of being re-implemented in JavaScript, so
+both sides agree to the bit.
+
+### Any picture, any material
+
+<img src="docs/readme/materials.webp" width="100%" alt="One twisted star as oil paint, emboss, chrome, foil, wet stone and oil slick, the light going round">
+
+Layer Forge's Material job turns one layer into a bump map for everything below it: oil paint,
+emboss, chrome, foil, wet stone, oil slick. Heights are drawn as 16-bit float pictures, since 8 bits
+show as steps once they're lit, and a highlight widens and dims where the surface turns faster
+than a pixel, so it doesn't break into dots.
+
+### Pictures inside pictures
+
+<table>
+<tr>
+<td><img src="docs/readme/nested-1.webp" width="200" alt="Gradient Lab: a twisted star"></td>
+<td><img src="docs/readme/nested-2.webp" width="200" alt="Texture Forge: the star carved as relief"></td>
+<td><img src="docs/readme/nested-3.webp" width="200" alt="Layer Forge: glass orbs over the carved star"></td>
+<td><img src="docs/readme/nested-4.webp" width="200" alt="Animation Forge: the carved star turning under the orbs"></td>
+</tr>
+<tr>
+<td>Gradient Lab twists a star</td>
+<td>Texture Forge carves it</td>
+<td>Layer Forge adds glass orbs</td>
+<td>Animation Forge turns it</td>
+</tr>
+</table>
+
+Any look can be drawn inside another, up to three deep, as a mipmapped texture made at the size
+it's shown (1024 px for the main view, 512 for the ring's tiles), all within a 96 MB budget.
+
+### 8K without a driver reset
+
+<img src="docs/readme/tiles.webp" width="100%" alt="The crystal with an 8K export's 40 tiles of 1024 pixels drawn over it">
+
+Exports render in 1024-px tiles, each finished with `gl.finish()` before the next, so no GPU
+submission runs long enough for Windows to reset the driver. An 8K picture at 16:9 is the 40
+tiles above. Videos render every frame the same way, and pictures that don't move are made once.
+
+### Loops that close, and looks that never change
+
+Motion dials are measured in cycles per loop. In Loop mode the speeds round to whole cycles, so a
+loop's last frame runs into its first, as every loop on this page does. Time reaches a shader only
+through the `MOTION` define, so a look at rest draws with exactly its old shader. Tests fingerprint
+every plain shader, and the browser tests draw looks saved by earlier builds and compare them
+pixel for pixel.
+
+## Built with Claude Code
+
+| ~65 hours | 26 days | 200+ commits | ~37k lines | 347 unit tests | 10 browser suites | 461-page manual |
+|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+
+Lumen Forge was written by [Claude Code](https://claude.com/claude-code), Anthropic's AI coding
+agent, directed by Pat McSpadden, who set the direction, made the design calls, tested on real
+devices and decided what shipped. The way it was made is in the repo: `CLAUDE.md` is the agent's
+guide to the codebase, `docs/` has a design for each feature, `docs/superpowers/plans/` the plans
+they were built from, and `HANDOFF.md` the running status. Even the pictures on this page and in
+the manual are rendered by scripts from the real app.
+
+## Using it, building it
+
+<details>
+<summary><b>The controls, and phones</b></summary>
 
 - **Click a mutation** to adopt it. To keep one without adopting it, hover it and
   click **★** to save it to the Library or **⬇** to export it. The main image stays
@@ -95,6 +207,11 @@ share sheet in groups.
 Tablets keep the full layout, with a **Phone layout** button to switch. Gradient
 editing and the full sliders stay on the desktop.
 
+</details>
+
+<details>
+<summary><b>Building: the Windows app, the web build, the manual</b></summary>
+
 ## Building on Windows
 
 Do this once:
@@ -121,6 +238,41 @@ takes several minutes while Rust compiles its dependencies. Later builds are qui
 Push this folder to a GitHub repo and run the **Windows build** workflow from the
 Actions tab. It builds both installers on a Windows runner and attaches them to the
 run.
+
+### Browser build
+
+`npm run build:web` writes one self-contained `dist-web/index.html`. Exports there
+download through the browser instead of a save dialog.
+
+### Building the manual
+
+The manual's screenshots, dial strips and clips are taken from the web build by a
+script, so they can be retaken whenever the app changes. They need Edge or Chromium
+(on Windows, set `CHROME_PATH` to Edge's `msedge.exe`):
+
+```powershell
+npm run build:web       # the app the screenshots are taken from
+npm run manual:shots    # screenshots, dial strips and clips -> manual/shots/ (takes a while)
+npm run manual:build    # the web pages -> dist-manual/
+npm run manual:check    # checks the built pages: links, phone width, page errors
+npm run manual:pdf      # the PDF -> dist-manual/lumen-forge-manual.pdf
+```
+
+Open `dist-manual/index.html` to read it. `docs/manual.md` describes how it's made.
+
+### Retaking this page's pictures
+
+```powershell
+npm run build:web       # the app the pictures are drawn by
+npm run readme:shots    # every picture on this page -> docs/readme/ (ONLY=hero,gallery,screens,under picks some)
+```
+
+Each loop is checked to close without a jump, and the pictures are kept under 15 MB in all.
+
+</details>
+
+<details>
+<summary><b>The code: its layout, and adding an effect</b></summary>
 
 ## Project layout
 
@@ -152,39 +304,7 @@ mutations leave the framing alone. Then give it a chapter in the manual:
 Run `npm run check:shaders` (needs `glslangValidator` on your PATH) to catch GLSL
 errors before they reach a GPU driver.
 
-### Browser build
-
-`npm run build:web` writes one self-contained `dist-web/index.html`. Exports there
-download through the browser instead of a save dialog.
-
-### Building the manual
-
-The manual's screenshots, dial strips and clips are taken from the web build by a
-script, so they can be retaken whenever the app changes. They need Edge or Chromium
-(on Windows, set `CHROME_PATH` to Edge's `msedge.exe`):
-
-```powershell
-npm run build:web       # the app the screenshots are taken from
-npm run manual:shots    # screenshots, dial strips and clips -> manual/shots/ (takes a while)
-npm run manual:build    # the web pages -> dist-manual/
-npm run manual:check    # checks the built pages: links, phone width, page errors
-npm run manual:pdf      # the PDF -> dist-manual/lumen-forge-manual.pdf
-```
-
-Open `dist-manual/index.html` to read it. `docs/manual.md` describes how it's made.
-
-## How it was built
-
-Lumen Forge was written by [Claude Code](https://claude.com/claude-code), Anthropic's AI coding
-agent, directed by Pat McSpadden, who set the direction, made the design calls, tested on real
-devices and decided what shipped. It took about 65 hours of working sessions over 26 days, from
-October to December 2026.
-
-The way it was made is in the repo. `CLAUDE.md` is the agent's guide to the codebase, `docs/` has a
-design for each feature, `docs/superpowers/plans/` the plans they were built from, and `HANDOFF.md`
-the running status. The work is held to its tests: Vitest unit tests, and browser tests that drive
-the real app in headless Edge on desktop and phone layouts. One rule runs through all of it: looks
-saved with an earlier version must draw pixel for pixel the same.
+</details>
 
 ## License
 

@@ -27,6 +27,7 @@
     "manual:pdf": "node scripts/manual-pdf.mjs",
     "manual:check": "node scripts/manual-site-check.mjs",
     "public:export": "node scripts/public-export.mjs",
+    "readme:shots": "node scripts/readme/shots.mjs",
     "video:record": "node scripts/video/getting-started.mjs",
     "video:encode": "node scripts/video/encode.mjs",
     "video:check": "node scripts/video/check.mjs",
