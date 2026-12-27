@@ -1,0 +1,638 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Lumen Forge sizzle reel</title>
+<canvas id="c" width="1080" height="1350"></canvas>
+<script type="module">
+  // Cuts the sizzle reel together: 20 s, 1080 x 1350, 120 beats a minute at 30 frames a second, so
+  // a beat is 15 frames and every cut falls on one. The shots are dist-video/sizzle/ (rendered by
+  // scripts/video/sizzle.mjs); the titles are drawn here and the music is made here, from
+  // oscillators and noise, so there's nothing to license. scripts/video/sizzle-encode.mjs runs it.
+  import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, Quality, canEncodeAudio, canEncodeVideo } from "/mediabunny.mjs";
+  import { ALIENS, ANIMATE, FPS, H, PICKS, W } from "/sizzle-looks.mjs";
+
+  const SECONDS = 20, TOTAL = SECONDS * FPS;
+  const ACCENT = "#ffb547", TEXT = "#fffdf8";
+  const FACE = '"Segoe UI Black", "Segoe UI", system-ui, sans-serif', PLAIN = '"Segoe UI", system-ui, sans-serif';
+  const c = document.getElementById("c");
+  const g = c.getContext("2d", { alpha: false });
+  g.imageSmoothingQuality = "high";
+
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const mix = (a, b, u) => a + (b - a) * u;
+  const out3 = (u) => 1 - (1 - clamp(u)) ** 3;
+  const inOut = (u) => ((u = clamp(u)), u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2);
+  /** Past its mark and back, for things that pop in. */
+  const back = (u) => ((u = clamp(u) - 1), 1 + 2.2 * u * u * u + 1.2 * u * u);
+
+  // ----- frames -----
+  const held = new Map();
+  function frame(path) {
+    if (!held.has(path)) {
+      held.set(path, (async () => {
+        const r = await fetch(`/shots/${path}.jpg`);
+        if (!r.ok) throw new Error(`no frame ${path}`);
+        return createImageBitmap(await r.blob());
+      })());
+      if (held.size > 24) {
+        const [old, bmp] = held.entries().next().value;
+        held.delete(old);
+        bmp.then((b) => b.close(), () => {});
+      }
+    }
+    return held.get(path);
+  }
+
+  // ----- drawing -----
+  /** A picture over the whole frame, zoomed by k about its middle. */
+  function full(bmp, k = 1) {
+    const s = Math.max(W / bmp.width, H / bmp.height) * k;
+    g.drawImage(bmp, (W - bmp.width * s) / 2, (H - bmp.height * s) / 2, bmp.width * s, bmp.height * s);
+  }
+  /** On a cut the picture lands a little large and settles. */
+  const punch = (t, by = 0.09) => 1 + by * (1 - out3(t / 0.4));
+  function veil(color, alpha) {
+    if (alpha <= 0) return;
+    g.save();
+    g.globalAlpha = clamp(alpha);
+    g.fillStyle = color;
+    g.fillRect(0, 0, W, H);
+    g.restore();
+  }
+  function scrim(from, to, alpha) {
+    const s = g.createLinearGradient(0, from, 0, to);
+    s.addColorStop(0, "rgba(4,4,8,0)");
+    s.addColorStop(1, `rgba(4,4,8,${alpha})`);
+    g.fillStyle = s;
+    g.fillRect(0, Math.min(from, to), W, Math.abs(to - from));
+    if (to > from && to < H) (g.fillStyle = `rgba(4,4,8,${alpha})`), g.fillRect(0, to, W, H - to);
+  }
+  /** Lines of big type, each sliding up into place one after the other; *x* is in the accent. */
+  function type(ls, { x = 72, y, size = 132, t, align = "left", gap = 1.02, lag = 0.07, face = FACE, weight = 900, leave = 99 }) {
+    g.save();
+    g.textBaseline = "alphabetic";
+    g.shadowColor = "rgba(0,0,0,.55)";
+    g.shadowBlur = size * 0.22;
+    g.shadowOffsetY = size * 0.03;
+    g.font = `${weight} ${size}px ${face}`;
+    g.letterSpacing = face === FACE ? `${-size * 0.02}px` : "0px";
+    for (const [i, line] of ls.entries()) {
+      const u = out3((t - i * lag) / 0.28), off = clamp((t - leave) / 0.12);
+      const alpha = clamp((t - i * lag) / 0.12) * (1 - off);
+      if (alpha <= 0) continue;
+      const runs = line.split("*").map((s, k) => ({ s, on: k % 2 === 1 }));
+      const w = runs.reduce((a, r) => a + g.measureText(r.s).width, 0);
+      if (w > W - 100) throw new Error(`"${line}" is ${Math.round(w)} px wide`);
+      let lx = align === "center" ? (W - w) / 2 : x;
+      g.globalAlpha = alpha;
+      for (const r of runs) {
+        g.fillStyle = r.on ? ACCENT : TEXT;
+        g.fillText(r.s, lx, y + i * size * gap + (1 - u) * size * 0.45);
+        lx += g.measureText(r.s).width;
+      }
+    }
+    g.restore();
+  }
+  function rounded(x, y, w, h, r) {
+    g.beginPath();
+    g.roundRect(x, y, w, h, r);
+  }
+  /** Part of a sheet in a rounded tile. */
+  function tile(bmp, [sx, sy, ss], x, y, s, r = 14, alpha = 1) {
+    g.save();
+    g.globalAlpha = alpha;
+    rounded(x, y, s, s, r);
+    g.clip();
+    g.drawImage(bmp, sx, sy, ss, ss, x, y, s, s);
+    g.restore();
+  }
+  function pointer(x, y, press) {
+    g.save();
+    g.translate(x, y);
+    if (press > 0 && press < 1) {
+      g.strokeStyle = ACCENT;
+      g.globalAlpha = 1 - press;
+      g.lineWidth = 9;
+      g.beginPath();
+      g.arc(0, 0, 26 + 70 * out3(press), 0, 7);
+      g.stroke();
+      g.globalAlpha = 1;
+    }
+    g.scale(3.1, 3.1);
+    g.shadowColor = "rgba(0,0,0,.5)";
+    g.shadowBlur = 14;
+    const p = new Path2D("M0 0 L0 20 L5.6 15.2 L9.4 23.6 L13 22 L9.3 13.8 L16.6 13.4 Z");
+    g.fillStyle = "#fff";
+    g.strokeStyle = "#111";
+    g.lineWidth = 1.6;
+    g.lineJoin = "round";
+    g.fill(p);
+    g.shadowBlur = 0;
+    g.stroke(p);
+    g.restore();
+  }
+
+  // ----- shots: [start, end, draw(t since the start, frame number)] -----
+  /** The opening line, over the crystal. */
+  const crystal = async (t, i) => {
+    full(await frame(`crystal/${i}`), 1.06 - 0.03 * t);
+    scrim(700, 1080, 0.8);
+    type(["Math you", "can *touch.*"], { y: 1228 - 176, size: 176, gap: 1.0, t: t + 0.5, lag: 0.12 });
+  };
+  /** One picture in four materials. A slow push-in runs under all of them, so what changes is what it's made of. */
+  const coat = (name, from, words) => async (t, i) => {
+    full(await frame(`coats/${name}-${i}`), 1 + 0.035 * (from + t));
+    scrim(760, 1110, 0.78);
+    label("LAYER FORGE");
+    type([words], { y: 1228, size: 124, t: t + 0.1 });
+  };
+
+  const title = async (t, i) => {
+    full(await frame(`title/${i}`), 1 + 0.22 * (1 - out3(t / 0.5)) + 0.03 * t);
+    veil("#05050c", 0.42);
+    const k = 1 + 0.5 * (1 - out3(t / 0.22));
+    g.save();
+    g.translate(W / 2, 600);
+    g.scale(k, k);
+    g.translate(-W / 2, -600);
+    type(["LUMEN", "FORGE"], { y: 600, size: 264, t: t + 0.12, align: "center", gap: 0.88, lag: 0 });
+    g.restore();
+    const bar = out3((t - 0.15) / 0.3);
+    g.fillStyle = ACCENT;
+    g.fillRect(W / 2 - 110 * bar, 905, 220 * bar, 10);
+    type(["a generative art app"], { y: 1000, size: 62, t: t - 0.2, align: "center", face: PLAIN, weight: 600 });
+  };
+
+  // The ring: the app's 4 x 4 grid, the look in the middle and its twelve mutations round it.
+  const CELLS = [[0, 0], [0, 1], [0, 2], [0, 3], [1, 3], [2, 3], [3, 3], [3, 2], [3, 1], [3, 0], [2, 0], [1, 0]];
+  const GAP = 14, CELL = (1000 - 3 * GAP) / 4, GX = 40, GY = 316, MID = CELL * 2 + GAP;
+  const cellAt = (k) => [GX + CELLS[k][1] * (CELL + GAP), GY + CELLS[k][0] * (CELL + GAP)];
+  const CENTER = [GX + CELL + GAP, GY + CELL + GAP];
+  const small = (k) => [(k % 4) * 250, Math.floor(k / 4) * 250, 250];
+  const CLICK1 = 1.5, CLICK2 = 2.5;
+  /** When mutation k of each ring pops in. */
+  const POP1 = (k) => 0.375 + k * 0.0625, POP2 = (k) => 1.875 + k * 0.04;
+
+  const ring = async (t, i) => {
+    g.fillStyle = "#0a0a10";
+    g.fillRect(0, 0, W, H);
+    const glow = g.createRadialGradient(W / 2, GY + 500, 100, W / 2, GY + 500, 900);
+    glow.addColorStop(0, "rgba(120,70,255,.28)");
+    glow.addColorStop(1, "rgba(120,70,255,0)");
+    g.fillStyle = glow;
+    g.fillRect(0, 0, W, H);
+
+    const second = t >= CLICK1 + 0.05;
+    const a = i < 62 ? await frame(`ring0/${i}`) : null, b = i >= 44 ? await frame(`ring1/${i}`) : null;
+    const go = inOut((t - CLICK1 - 0.05) / 0.4);
+    // The first ring: the look lands in the middle, and the mutations pop in one by one.
+    if (a && go < 1) {
+      const land = out3(t / 0.35);
+      const s = mix(1350, MID, land);
+      tile(a, [0, 750, 500], mix(W / 2, CENTER[0] + MID / 2, land) - s / 2, mix(H / 2, CENTER[1] + MID / 2, land) - s / 2, s, 20, 1 - go);
+      for (let k = 0; k < 12; k++) {
+        if (k === PICKS[0] && second) continue;
+        const u = (t - POP1(k)) / 0.2;
+        if (u <= 0) continue;
+        const [x, y] = cellAt(k), z = CELL * back(u);
+        tile(a, small(k), x + (CELL - z) / 2, y + (CELL - z) / 2, z, 14, clamp(u * 3) * (1 - clamp(go * 1.6)));
+      }
+    }
+    // The pick flies to the middle, and a new ring grows round it.
+    if (second) {
+      const [x, y] = cellAt(PICKS[0]), s = mix(CELL, MID, go);
+      for (let k = 0; b && k < 12; k++) {
+        const u = (t - POP2(k)) / 0.18;
+        if (u <= 0 || (k === PICKS[1] && t >= CLICK2 + 0.05)) continue;
+        const [cx, cy] = cellAt(k), z = CELL * back(u);
+        tile(b, small(k), cx + (CELL - z) / 2, cy + (CELL - z) / 2, z, 14, clamp(u * 3));
+      }
+      tile(b ?? a, b ? [0, 750, 500] : [500, 750, 500], mix(x, CENTER[0], go), mix(y, CENTER[1], go), s, 20);
+    }
+    scrimTop();
+    label("GRADIENT LAB", 76, 72, 36);
+    type(["One picture.", "*Twelve mutations.*"], { y: 170, size: 96, t: t - 0.02, leave: CLICK1 - 0.17, lag: 0.3 });
+    type(["Pick one.", "*Go again.*"], { y: 170, size: 96, t: t - CLICK1, leave: CLICK2, lag: 0.25 });
+
+    // The second pick fills the frame.
+    if (t >= CLICK2 + 0.05) {
+      const u = inOut((t - CLICK2 - 0.05) / 0.42), [x, y] = cellAt(PICKS[1]);
+      const bmp = await frame(`ring2/${i}`);
+      const [w, h] = [mix(CELL, W, u), mix(CELL, H, u)];
+      g.save();
+      rounded(mix(x, 0, u), mix(y, 0, u), w, h, 14 * (1 - u));
+      g.clip();
+      const s = Math.max(w / bmp.width, h / bmp.height);
+      g.drawImage(bmp, mix(x, 0, u) + (w - bmp.width * s) / 2, mix(y, 0, u) + (h - bmp.height * s) / 2, bmp.width * s, bmp.height * s);
+      g.restore();
+      if (u < 0.5) tile(b, small(PICKS[1]), mix(x, 0, u), mix(y, 0, u), Math.min(w, h), 14, 1 - u * 2);
+    }
+    // The pointer: to the first pick, then to the second.
+    const p1 = cellAt(PICKS[0]).map((v) => v + CELL * 0.5), p2 = cellAt(PICKS[1]).map((v) => v + CELL * 0.5);
+    const in1 = inOut((t - 0.95) / 0.45), to2 = inOut((t - 1.95) / 0.45);
+    if (t > 0.95 && t < CLICK2 + 0.3) {
+      const from = [1000, 1340];
+      const q = t < 1.95 ? [0, 1].map((k) => mix(from[k], p1[k], in1)) : [0, 1].map((k) => mix(p1[k], p2[k], to2));
+      pointer(q[0], q[1], t < CLICK2 ? (t - CLICK1) / 0.45 : (t - CLICK2) / 0.45);
+    }
+  };
+  function scrimTop() {
+    const s = g.createLinearGradient(0, 0, 0, 300);
+    s.addColorStop(0, "rgba(10,10,16,.95)");
+    s.addColorStop(1, "rgba(10,10,16,0)");
+    g.fillStyle = s;
+    g.fillRect(0, 0, W, 300);
+  }
+
+  /** The forge's name, small, over the big words. */
+  function label(text, x = 76, y = 1078, size = 46) {
+    g.save();
+    g.font = `800 ${size}px ${PLAIN}`;
+    g.letterSpacing = `${size * 0.2}px`;
+    g.fillStyle = ACCENT;
+    g.shadowColor = "rgba(0,0,0,.75)";
+    g.shadowBlur = 14;
+    g.fillText(text, x, y);
+    g.restore();
+  }
+  /** A look filling the frame, its forge's name and a word or two. */
+  const says = (name, forge, words, size = 150) => async (t, i) => {
+    full(await frame(name(i)), punch(t));
+    scrim(760, 1110, 0.78);
+    label(forge);
+    type([words], { y: 1228, size, t: t + 0.1 });
+  };
+
+  const dive = async (t, i) => {
+    // The look itself dives; the picture leans in too.
+    full(await frame(`dive/${i}`), punch(t, 0.12) + 0.05 * t);
+    scrim(660, 1100, 0.66);
+    label("TEXTURE FORGE", 76, 932);
+    type(["Zoom in", "*forever.*"], { y: 1228 - 150 * 1.02, size: 150, t: t + 0.04, lag: 0.35 });
+  };
+
+  // Layer Forge: its two layers land as a stack of cards, then fold together into one picture.
+  const stack = async (t, i) => {
+    const base = await frame(`layers/base-${i}`), orbs = await frame(`layers/orbs-${i}`);
+    g.fillStyle = "#0a0a10";
+    g.fillRect(0, 0, W, H);
+    const glow = g.createRadialGradient(W / 2, 560, 60, W / 2, 560, 900);
+    glow.addColorStop(0, "rgba(30,193,164,.30)");
+    glow.addColorStop(1, "rgba(30,193,164,0)");
+    g.fillStyle = glow;
+    g.fillRect(0, 0, W, H);
+    const fold = inOut((t - 0.66) / 0.34);
+    for (const [k, bmp] of [base, orbs].entries()) {
+      const u = (t + 0.1 - k * 0.25) / 0.3;
+      if (u <= 0) continue;
+      // Lying down as a card (an isometric tilt), up to filling the frame.
+      const lie = 0.62, m = [0.87, 0.36, -0.7, 0.42].map((v) => v * lie), on = [1, 0, 0, 1];
+      const [a, b, c2, d] = m.map((v, j) => mix(v, on[j], fold));
+      const cy = mix((k ? 400 : 690) - (1 - back(u)) * 420, H / 2, fold);
+      g.save();
+      g.globalAlpha = clamp(u * 2) * (k ? mix(0.93, 0.8, fold) : 1);
+      g.transform(a, b, c2, d, W / 2, cy);
+      g.shadowColor = "rgba(0,0,0,.75)";
+      g.shadowBlur = 60;
+      g.shadowOffsetY = 40;
+      rounded(-W / 2, -H / 2, W, H, 60 * (1 - fold));
+      g.fillStyle = "#000";
+      g.fill();
+      g.shadowColor = "transparent";
+      g.clip();
+      if (k && fold > 0) g.globalCompositeOperation = "screen";
+      g.drawImage(bmp, -W / 2, -H / 2, W, H);
+      g.restore();
+      g.save();
+      g.globalAlpha = clamp(u * 2) * (1 - fold);
+      g.transform(a, b, c2, d, W / 2, cy);
+      g.strokeStyle = k ? ACCENT : "rgba(255,255,255,.85)";
+      g.lineWidth = 9;
+      rounded(-W / 2, -H / 2, W, H, 60);
+      g.stroke();
+      g.restore();
+    }
+    scrim(760, 1110, 0.78);
+    label("LAYER FORGE");
+    type(["Stack looks."], { y: 1228, size: 138, t: t + 0.06 });
+  };
+
+  // Animation Forge: the star, and three of its dials. Their places and numbers are the app's own
+  // for this frame (dials.json); the sliders are drawn here, large enough to read.
+  let dials = null;
+  const animate = async (t, i) => {
+    dials ??= await (await fetch("/shots/animate/dials.json")).json();
+    full(await frame(`animate/${i}`), punch(t));
+    scrim(560, 960, 0.84);
+    label("ANIMATION FORGE", 76, 800);
+    type(["Set the dials", "*in motion.*"], { y: 912, size: 116, t: t + 0.08, lag: 0.25, gap: 0.98 });
+    for (const [k, d] of dials[i].entries()) {
+      const y = 1118 + k * 76, since = t - d.at, lit = d.on ? out3(since / 0.25) : 0;
+      const x0 = 372, x1 = 860, x = mix(x0, x1, d.u);
+      g.save();
+      g.globalAlpha = mix(0.42, 1, lit);
+      g.fillStyle = ACCENT;
+      if (lit > 0) g.fillRect(52, y - 26 * lit, 7, 52 * lit);
+      g.font = `700 42px ${PLAIN}`;
+      g.textBaseline = "middle";
+      g.fillStyle = TEXT;
+      g.fillText(d.label, 80, y);
+      g.textAlign = "right";
+      g.fillStyle = lit > 0 ? ACCENT : TEXT;
+      g.fillText(d.whole ? String(Math.round(d.v)) : d.v.toFixed(2).replace("-", "\u2212"), 1012, y);
+      g.fillStyle = "rgba(255,255,255,.24)";
+      rounded(x0, y - 5, x1 - x0, 10, 5);
+      g.fill();
+      if (lit > 0) {
+        // Where the thumb was a moment ago, so a still frame shows it moving too.
+        const was = mix(x0, x1, dials[Math.max(0, i - 5)][k].u);
+        g.globalAlpha = 0.75;
+        g.fillStyle = ACCENT;
+        rounded(Math.min(x, was), y - 5, Math.abs(x - was), 10, 5);
+        g.fill();
+        g.globalAlpha = 1;
+        g.shadowColor = ACCENT;
+        g.shadowBlur = 30;
+      }
+      g.fillStyle = "#fff";
+      g.beginPath();
+      g.arc(x, y, 19 + 10 * lit * (1 - out3(since / 0.5)), 0, 7);
+      g.fill();
+      g.restore();
+    }
+  };
+
+  const studio = async (t, i) => {
+    g.fillStyle = "#0a0a10";
+    g.fillRect(0, 0, W, H);
+    const top = await frame(`studio/top-${i}`), ui = await frame(`studio/ui-${i}`);
+    g.drawImage(top, 0, 0, W, 720);
+    const up = (1 - out3(t / 0.35)) * 260;
+    const h = (W * ui.height) / ui.width;
+    g.save();
+    g.shadowColor = "rgba(0,0,0,.8)";
+    g.shadowBlur = 50;
+    g.drawImage(ui, 0, 720 + up, W, h);
+    g.restore();
+    g.fillStyle = ACCENT;
+    g.fillRect(0, 716 + up, W, 5);
+    label("STUDIO FORGE", 76, 1196, 36);
+    type(["Cut it into a *video.*"], { y: 1294, size: 96, t: t - 0.02 });
+  };
+
+  const end = async (t, i) => {
+    full(await frame(`end/${i}`), 1.12 - 0.04 * t + 0.16 * (1 - out3(t / 0.5)));
+    veil("#05050c", 0.44);
+    type(["LUMEN", "FORGE"], { y: 500, size: 236, t: t + 0.12, align: "center", gap: 0.88, lag: 0 });
+    const bar = out3((t - 0.3) / 0.35);
+    g.fillStyle = ACCENT;
+    g.fillRect(W / 2 - 110 * bar, 778, 220 * bar, 10);
+    type(["Ten forges, in your browser.", "Nothing to install."], { y: 880, size: 66, t: t - 0.5, align: "center", gap: 1.24, lag: 0.25, face: PLAIN, weight: 600 });
+    const u = out3((t - 1) / 0.35);
+    if (u > 0) {
+      const text = "mediamanipulation.com/lumen";
+      g.save();
+      g.globalAlpha = u;
+      g.font = `700 56px ${PLAIN}`;
+      const w = g.measureText(text).width + 88, y = 1085 + (1 - u) * 40;
+      g.fillStyle = ACCENT;
+      rounded((W - w) / 2, y, w, 116, 58);
+      g.fill();
+      g.fillStyle = "#14100a";
+      g.textBaseline = "middle";
+      g.textAlign = "center";
+      g.fillText(text, W / 2, y + 60);
+      g.restore();
+    }
+  };
+
+  const CUT = [
+    [0, 2, crystal],
+    [2, 2.5, coat("plain", 0, "Take a picture.")],
+    [2.5, 3, coat("paint", 0.5, "Make it *paint.*")],
+    [3, 3.5, coat("chrome", 1, "Make it *chrome.*")],
+    [3.5, 4, coat("foil", 1.5, "Make it *foil.*")],
+    [4, 5, title],
+    [5, 8, ring],
+    ...ALIENS.map(({ name, frames }, k) => {
+      const at = 8 + ALIENS.slice(0, k).reduce((n, a) => n + a.frames, 0) / FPS;
+      return [at, at + frames / FPS, says((i) => `aliens/${k}-${i}`, "ALIEN FORGE", name, name.length > 14 ? 102 : 140)];
+    }),
+    [12, 12.5, says((i) => `lava/${i}`, "TEXTURE FORGE", "Lava.")],
+    [12.5, 14, dive],
+    [14, 17, animate],
+    [17, 20, end],
+  ];
+  /** A soft flash on the two big hits. */
+  const HITS = [4, 17];
+
+  async function compose(n) {
+    const T = n / FPS;
+    const [start, , draw] = CUT.find(([a, b]) => n >= Math.round(a * FPS) && n < Math.round(b * FPS));
+    await draw(T - start, n - Math.round(start * FPS));
+    for (const h of HITS) if (T >= h && T < h + 0.3) veil("#fff", 0.55 * (1 - (T - h) / 0.3) ** 2);
+  }
+
+  // ----- sound: slow pads, and under them, faintly, a modem placing a call -----
+  const RATE = 48000;
+  /** The pads, the modem or both, as a buffer. The call follows the pictures: a dial tone, a number
+   *  dialed over the materials, the answer over the title, the two ends trading chirps while the ring
+   *  grows, the handshake over the surfaces, its two bongs on the gold, data over the dive, and it's
+   *  connected by the end card. All of it is made here, from oscillators and noise. */
+  async function perform({ pads = 1, modem = 1 }) {
+    const x = new OfflineAudioContext(2, SECONDS * RATE, RATE);
+    const hz = (m) => 440 * 2 ** ((m - 69) / 12);
+    let seed = 5;
+    const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0), seed / 2147483648 - 1);
+    const noise = x.createBuffer(1, RATE * 2, RATE);
+    noise.getChannelData(0).forEach((_, i, d) => (d[i] = rnd()));
+    const gain = (v, to) => { const n = x.createGain(); n.gain.value = v; n.connect(to); return n; };
+    const filter = (type, f, q, to) => { const n = x.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.connect(to); return n; };
+    const pan = (p, to) => { const n = x.createStereoPanner(); n.pan.value = p; n.connect(to); return n; };
+    const osc = (type, f, t0, t1, to, detune = 0) => { const o = x.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = detune; o.connect(to); o.start(t0); o.stop(t1); return o; };
+    /** Up to v by t0 + rise, held, and gone by t1. */
+    const swell = (t0, t1, v, rise, fall, to) => {
+      const n = gain(0, to);
+      n.gain.setValueAtTime(0, t0);
+      n.gain.linearRampToValueAtTime(v, t0 + rise);
+      n.gain.setValueAtTime(v, Math.max(t0 + rise, t1 - fall));
+      n.gain.linearRampToValueAtTime(0, t1);
+      return n;
+    };
+
+    const master = gain(0.8, x.destination);
+    // A long, dark hall for everything.
+    const ir = x.createBuffer(2, RATE * 4, RATE);
+    for (const ch of [0, 1]) { let low = 0; ir.getChannelData(ch).forEach((_, i, d) => (d[i] = (low += (rnd() - low) * 0.35) * (1 - i / d.length) ** 2.6)); }
+    const hall = x.createConvolver();
+    hall.buffer = ir;
+    hall.connect(gain(0.9, master));
+
+    // ----- pads -----
+    // [start, end, bass note, chord]: they overlap, so one melts into the next.
+    const CHORDS = [[0, 4, 33, [57, 64, 67, 71, 72]], [4, 8, 29, [57, 60, 64, 67, 72]], [8, 12, 36, [55, 62, 64, 67, 71]], [12, 14, 28, [55, 59, 62, 66, 71]], [14, 17, 29, [57, 60, 64, 69, 74]], [17, 20, 36, [55, 60, 64, 67, 74]]];
+    // Dark (two filters in a row), so there's room above them for the modem, and breathing: they bloom
+    // into the title, the gold and the end card, and draw back between.
+    const breath = gain(pads, master), warm2 = filter("lowpass", 500, 0.6, breath), warm = filter("lowpass", 500, 0.4, warm2);
+    breath.connect(gain(0.6, hall));
+    for (const [t, f, v] of [[0, 420, 0.7], [2, 560, 0.8], [3.6, 700, 0.75], [4.3, 1500, 1.25], [5.6, 750, 0.8], [8.6, 800, 0.8], [9.2, 1700, 1.25], [10.4, 800, 0.85], [12, 700, 0.75], [13.8, 1300, 1.1], [15, 750, 0.85], [16.7, 700, 0.75], [17.4, 2000, 1.4], [19.8, 500, 0.9]]) {
+      for (const n of [warm, warm2]) n.frequency.linearRampToValueAtTime(f, t);
+      breath.gain.linearRampToValueAtTime(v * pads, t);
+    }
+    for (const [a, b, bass, notes] of CHORDS) {
+      const from = Math.max(0, a - 0.35), to = Math.min(SECONDS, b + 0.9), last = b === SECONDS;
+      const e = swell(from, to, 0.075, a ? 0.8 : 0.35, last ? 1.9 : 1.1, warm);
+      for (const [k, m] of notes.entries()) {
+        for (const [d, p] of [[-11, -0.8], [-4, -0.25], [5, 0.25], [12, 0.8]]) osc("sawtooth", hz(m), from, to, pan(p, e), d + k);
+        // An octave up, soft, for air.
+        osc("triangle", hz(m + 12), from, to, pan(k % 2 ? 0.5 : -0.5, gain(0.5, e)), 3);
+      }
+      const low = swell(from, to, 0.075 * pads, 0.6, last ? 1.9 : 1, master);
+      osc("sine", hz(bass), from, to, low);
+      osc("sine", hz(bass + 12), from, to, gain(0.35, low));
+    }
+    // The title and the end card bloom: a breath of air and a low swell, no hit.
+    for (const [t, v] of [[4, 0.06], [17, 0.08]]) {
+      const n = x.createBufferSource(), e = swell(t - 1.2, t + 1.6, v * pads, 1.2, 1.5, hall), f = filter("bandpass", 500, 0.7, e);
+      n.buffer = noise; n.loop = true; n.connect(f); n.start(t - 1.2); n.stop(t + 1.6);
+      f.frequency.setValueAtTime(400, t - 1.2);
+      f.frequency.exponentialRampToValueAtTime(3800, t);
+    }
+
+    // ----- the modem, down a telephone line and far away -----
+    const line = filter("highpass", 320, 0.7, filter("lowpass", 3300, 0.7, gain(0.5 * modem, master)));
+    line.connect(gain(0.55 * modem, hall));
+    const tone = (fs, t0, t1, v, p = 0) => { const e = swell(t0, t1, v, 0.008, 0.02, pan(p, line)); for (const f of fs) osc("sine", f, t0, t1, e); return e; };
+    /** Two tones trading places `rate` times a second, as bits do. */
+    const bits = ([lo, hi], t0, t1, v, p, rate = 150) => {
+      const o = osc("sine", lo, t0, t1, swell(t0, t1, v, 0.006, 0.02, pan(p, line)));
+      for (let t = t0; t < t1; t += 1 / rate) o.frequency.setValueAtTime(rnd() > 0 ? hi : lo, t);
+    };
+    const data = (t0, t1, v, rise, fall, f = 1700) => {
+      const n = x.createBufferSource(), e = swell(t0, t1, v, rise, fall, line);
+      n.buffer = noise; n.loop = true; n.connect(filter("bandpass", f, 0.8, e)); n.start(t0, 0.4); n.stop(t1);
+      osc("sine", 1800, t0, t1, gain(0.12, e));
+    };
+    // Off the hook, and 555-0142 on the keys.
+    tone([350, 440], 0.15, 1.75, 0.07);
+    const KEY = { 0: [941, 1336], 1: [697, 1209], 2: [697, 1336], 4: [770, 1209], 5: [770, 1336] };
+    [..."5550142"].forEach((d, k) => tone(KEY[d], 2 + k * 0.25, 2.13 + k * 0.25, 0.085, k % 2 ? 0.3 : -0.3));
+    // Someone answers: 2,100 Hz, turned over every 0.45 s.
+    const answer = gain(1, line), held = swell(4.05, 5, 0.05, 0.03, 0.1, answer);
+    osc("sine", 2100, 4.05, 5, held);
+    answer.gain.setValueAtTime(-1, 4.5);
+    // The two ends say hello, one on each side: a chirp as each mutation lands, a click for each pick.
+    for (let k = 0; k < 12; k++) {
+      bits(k % 2 ? [1650, 1850] : [980, 1180], 5 + POP1(k), 5.055 + POP1(k), 0.09, k % 2 ? 0.6 : -0.6);
+      bits(k % 2 ? [980, 1180] : [1650, 1850], 5 + POP2(k), 5.034 + POP2(k), 0.07, k % 2 ? -0.6 : 0.6);
+    }
+    for (const t of [5 + CLICK1, 5 + CLICK2]) tone([1400, 2300], t, t + 0.018, 0.12);
+    // The handshake, a phrase for each surface.
+    tone([2250], 8, 8.4, 0.045, 0.4);
+    bits([1200, 2250], 8.5, 8.92, 0.05, -0.4, 90);
+    // The bongs: every 150 Hz at once, ringing down.
+    for (const t of [9, 9.5]) {
+      const e = gain(0, line);
+      e.gain.setValueAtTime(0, t);
+      e.gain.linearRampToValueAtTime(0.028, t + 0.01);
+      e.gain.exponentialRampToValueAtTime(0.0004, t + 0.46);
+      for (let n = 2; n <= 22; n++) if (![6, 8, 12, 16].includes(n)) osc("sine", 150 * n + (t > 9 ? 12 : 0), t, t + 0.48, e);
+    }
+    const slide = osc("sine", 1200, 10, 10.4, swell(10, 10.4, 0.05, 0.02, 0.05, pan(-0.5, line)));
+    slide.frequency.setValueAtTime(1200, 10);
+    slide.frequency.linearRampToValueAtTime(2400, 10.38);
+    bits([1200, 2400], 10.5, 10.9, 0.045, 0.5, 60);
+    tone([1800], 11, 11.22, 0.045);
+    tone([1200, 2400], 11.25, 11.42, 0.04, 0.3);
+    // Both talk at once.
+    data(11.5, 14.4, 0.15, 0.9, 1.1);
+    data(14, 16.9, 0.05, 0.6, 1.4, 2300);
+    for (const [k, m] of ANIMATE.moves.entries()) bits([1200, 1800 + 300 * k], 14 + m.at, 14.12 + m.at, 0.05, [-0.5, 0, 0.5][k], 120);
+    // Connected: a click, and the line goes quiet.
+    tone([1400, 2300], 16.97, 16.99, 0.1);
+    return x.startRendering();
+  }
+
+  async function music() {
+    const raw = await perform({}), rms = (b) => { let e = 0; for (const ch of [0, 1]) for (const v of b.getChannelData(ch)) e += v * v; return 10 * Math.log10(e / b.length / 2); };
+    const [only, call] = await Promise.all([perform({ modem: 0 }), perform({ pads: 0 })]);
+    const under = +(rms(only) - rms(call)).toFixed(1);
+    // Loudness (K-weighted, ungated), brought to about -16 LUFS, then a soft ceiling at -1 dB.
+    const k = new OfflineAudioContext(2, raw.length, RATE), src = k.createBufferSource();
+    src.buffer = raw;
+    const shelf = k.createBiquadFilter(), hp = k.createBiquadFilter();
+    shelf.type = "highshelf"; shelf.frequency.value = 1500; shelf.gain.value = 4;
+    hp.type = "highpass"; hp.frequency.value = 38; hp.Q.value = 0.5;
+    src.connect(shelf).connect(hp).connect(k.destination);
+    src.start();
+    const loud = (b) => {
+      let s = 0;
+      for (const ch of [0, 1]) for (const v of b.getChannelData(ch)) s += v * v;
+      return -0.691 + 10 * Math.log10(s / b.length);
+    };
+    const before = loud(await k.startRendering()), up = 10 ** ((-15.5 - before) / 20), TOP = 0.89, KNEE = 0.6;
+    let peak = 0, squeezed = 0, sum = 0;
+    for (const ch of [0, 1]) {
+      const d = raw.getChannelData(ch);
+      for (let i = 0; i < d.length; i++) {
+        let v = d[i] * up;
+        const a = Math.abs(v);
+        if (a > KNEE) (v = Math.sign(v) * (KNEE + (TOP - KNEE) * Math.tanh((a - KNEE) / (TOP - KNEE)))), squeezed++;
+        // The last 30 ms fade, so the file doesn't end on a click.
+        v *= Math.min(1, (d.length - i) / (RATE * 0.03));
+        d[i] = v;
+        peak = Math.max(peak, Math.abs(v));
+        sum += v * v;
+      }
+    }
+    // Each half second's level, to see that the drop drops and nothing is silent or clipped.
+    const levels = [];
+    for (let s = 0; s < SECONDS * 2; s++) {
+      let e = 0;
+      for (const ch of [0, 1]) for (const v of raw.getChannelData(ch).subarray(s * RATE / 2, (s + 1) * RATE / 2)) e += v * v;
+      levels.push(Math.round(10 * Math.log10(e / RATE + 1e-12)));
+    }
+    return { buffer: raw, report: { modemUnderPads: under, lufsBefore: +before.toFixed(1), peak: +peak.toFixed(3), squeezed: +((100 * squeezed) / (2 * raw.length)).toFixed(2), rms: +(10 * Math.log10(sum / raw.length / 2)).toFixed(1), levels: levels.join(" ") } };
+  }
+
+  async function run() {
+    await document.fonts.ready;
+    const stills = new URLSearchParams(location.search).get("stills");
+    if (stills) {
+      for (const T of stills.split(",").map(Number)) {
+        await compose(Math.min(TOTAL - 1, Math.round(T * FPS)));
+        const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.9));
+        await fetch(`/still?name=${T}`, { method: "POST", body: blob });
+      }
+      return { stills: true };
+    }
+    const sound192 = new Quality({ bitrate: 192_000 }); // the most Edge's AAC encoder takes
+    if (!(await canEncodeAudio("aac", { numberOfChannels: 2, sampleRate: RATE, quality: sound192 }))) throw new Error("this browser can't encode AAC at 192 kbit/s");
+    const { buffer, report } = await music();
+    console.log("music " + JSON.stringify(report));
+    // A constant quality, not a bitrate: aiming at a bitrate, the hardware encoder gave the busy
+    // textures a fifth of what was asked and they blocked up after each cut (measured: 22 dB
+    // against the source at 45 Mbit/s, 44 dB this way).
+    const quality = new Quality("high");
+    if (!(await canEncodeVideo("avc", { width: W, height: H, quality, frameRate: FPS }))) throw new Error("this browser can't encode H.264 at this size");
+    const target = new BufferTarget();
+    const output = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target });
+    const video = new CanvasSource(c, { codec: "avc", quality, keyFrameInterval: 1 });
+    const cuts = new Set(CUT.map(([a]) => Math.round(a * FPS)));
+    const audio = new AudioBufferSource({ codec: "aac", quality: sound192 });
+    output.addVideoTrack(video, { frameRate: FPS });
+    output.addAudioTrack(audio);
+    await output.start();
+    const sound = audio.add(buffer).then(() => audio.close());
+    for (let n = 0; n < TOTAL; n++) {
+      await compose(n);
+      await video.add(n / FPS, 1 / FPS, { keyFrame: cuts.has(n) });
+      if (n % 100 === 0) console.log(`progress ${n} / ${TOTAL}`);
+    }
+    video.close();
+    await sound;
+    await output.finalize();
+    await fetch("/out", { method: "POST", body: target.buffer });
+    return { frames: TOTAL, bytes: target.buffer.byteLength };
+  }
+  run().then((r) => (window.__done = r), (e) => (console.error(e), (window.__fail = String(e?.stack ?? e))));
+</script>

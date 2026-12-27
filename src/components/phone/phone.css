@@ -1,0 +1,147 @@
+/* ---------- phone layout: fills the screen, never scrolls ---------- */
+/* The browser's own pull-to-refresh, overscroll and pinch-zoom would reload or zoom the
+   app; the phone layout handles every gesture itself. */
+html.phone-mode, html.phone-mode body { overscroll-behavior: none; }
+.phone-layout {
+  position: fixed; inset: 0; display: grid; gap: 8px; overflow: hidden;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "chips" "pager" "stage" "bar";
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: var(--bg); touch-action: none;
+}
+
+.chips {
+  grid-area: chips; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x;
+  -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
+  mask-image: linear-gradient(90deg, #000 85%, transparent);
+}
+.chips::-webkit-scrollbar { display: none; }
+.chips button { flex: none; padding: 7px 14px; border-radius: 99px; font-size: 13px; color: var(--muted); }
+/* Touch screens keep a tapped button "hovered", so the colored states repeat the hover
+   selector to outrank the desktop hover style (which loads after this file). */
+.chips button.on, .chips button.on:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); border-color: #ffc56e; font-weight: 600; }
+
+/* Four tiles at a time; the track holds three pages side by side. */
+.pager { grid-area: pager; position: relative; height: 38dvh; display: flex; flex-direction: column; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pager-view { flex: 1; min-height: 0; overflow: hidden; container-type: size; }
+.pager-track { display: flex; height: 100%; transition: transform 0.25s ease; }
+.pager-page {
+  flex: 0 0 100%; display: grid; place-content: center; gap: 8px;
+  --tw: min(calc((100cqw - 8px) / 2), calc((100cqh - 8px) / 2 * var(--a)));
+  grid-template-columns: repeat(2, var(--tw));
+  grid-auto-rows: calc(var(--tw) / var(--a));
+}
+.ptile { padding: 0; border-radius: 10px; overflow: hidden; background: #000; border: 1px solid var(--line-hi); }
+.ptile:active { transform: scale(0.97); }
+.ptile canvas { display: block; width: 100%; height: 100%; }
+/* Each dot is a 28x32 px button around the small visible dot; the negative margins keep the old height and dot row. */
+.dots { display: flex; justify-content: center; gap: 0; padding-top: 0; margin-top: -6px; margin-bottom: -13px; }
+.dots button.dot { width: 28px; height: 32px; min-width: 0; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; box-shadow: none; }
+.dots button.dot:hover:not(:disabled) { background: none; border: 0; }
+.dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--line-hi); transition: background 0.2s; }
+.dots span.on { background: var(--accent); }
+.pull { position: absolute; top: -2px; left: 0; right: 0; z-index: 2; text-align: center; font-size: 12px; color: var(--muted); pointer-events: none; }
+
+.tile-menu-backdrop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgb(0 0 0 / 0.4); }
+.tile-menu { display: flex; flex-direction: column; gap: 8px; min-width: 220px; padding: 14px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--line-hi); box-shadow: 0 14px 40px rgb(0 0 0 / 0.55); }
+.tile-menu button { padding: 12px; font-size: 15px; }
+
+/* The main image fits the space left, keeping its aspect ratio. */
+.phone-stage { grid-area: stage; min-height: 0; container-type: size; display: grid; place-items: center; }
+.phone-stage .phone-main { width: min(100cqw, calc(100cqh * var(--a))); aspect-ratio: var(--a); }
+.phone-main canvas { display: block; width: 100%; height: 100%; }
+
+.bar { grid-area: bar; display: flex; align-items: center; justify-content: space-around; gap: 8px; }
+.bar button { width: 48px; height: 48px; padding: 0; border-radius: 50%; font-size: 20px; }
+.bar button svg { width: 20px; height: 20px; }
+.bar .play[aria-pressed="true"] { color: var(--accent); }
+.bar .mutate, .bar .mutate:hover:not(:disabled) { width: auto; height: 52px; padding: 0 24px; border-radius: 99px; font-size: 16px; font-weight: 600; background: var(--accent); color: var(--accent-ink); border-color: #ffc56e; }
+/* Seven buttons, Play among them, fit the bar: smaller round ones on phones, and Mutate as an icon
+   alone on the narrowest, as in landscape. */
+@media (max-width: 430px) {
+  .bar { gap: 4px; }
+  .bar button { width: 40px; height: 40px; flex-shrink: 0; }
+  .bar .mutate, .bar .mutate:hover:not(:disabled) { height: 48px; padding: 0 12px; font-size: 14px; }
+}
+@media (max-width: 380px) {
+  .bar .mutate, .bar .mutate:hover:not(:disabled) { width: 48px; padding: 0; font-size: 0; }
+  .bar .mutate svg { width: 22px; height: 22px; }
+}
+
+/* With the sheet open, the tiles step aside and the main image moves up into view. */
+.phone-layout.sheet-open { grid-template-rows: auto 0 calc(40dvh - 64px) minmax(0, 1fr); }
+.phone-layout.sheet-open .pager { display: none; }
+
+.sheet-backdrop { position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / 0.25); }
+.sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; max-height: 60dvh; overflow-y: auto;
+  touch-action: pan-y; overscroll-behavior: contain; transition: transform 0.2s ease;
+  padding: 6px 18px max(18px, env(safe-area-inset-bottom));
+  background: var(--panel-2); border-top: 1px solid var(--line-hi); border-radius: 18px 18px 0 0;
+  box-shadow: 0 -14px 40px rgb(0 0 0 / 0.5);
+}
+.sheet-grip { padding: 6px 0 12px; touch-action: none; cursor: grab; }
+.sheet-handle { display: block; width: 44px; height: 5px; margin: 0 auto; border-radius: 3px; background: var(--line-hi); }
+.more-sheet section { padding: 10px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.more-sheet section:last-child { border-bottom: 0; }
+.more-sheet h3 { margin: 0; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.more-sheet .strength { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
+.more-sheet .strength input { flex: 1; }
+.more-sheet .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.more-sheet .seg button { flex: 1 0 28%; }
+.more-sheet .seg button.on { border-color: var(--accent); color: var(--accent); }
+.more-sheet .send-picture { display: flex; flex-direction: column; gap: 6px; }
+.more-sheet .share-video { display: flex; gap: 8px; }
+.more-sheet .share-video button { flex: 1; }
+.more-sheet .send-picture .hint, .more-sheet section > .hint { margin: 0; }
+.swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.swatch { height: 34px; padding: 0; border-radius: 8px; }
+
+.share-ready {
+  position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 41; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 99px;
+  background: var(--panel-2); border: 1px solid var(--line-hi); box-shadow: 0 10px 30px rgb(0 0 0 / 0.5); font-size: 13px; white-space: nowrap;
+}
+.toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 14px; }
+.toggle input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); }
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 40; transform: translateX(-50%);
+  padding: 8px 16px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line-hi); font-size: 13px;
+}
+.toast-act { padding: 2px 4px; border: 0; background: transparent; box-shadow: none; color: var(--accent); font-weight: 600; }
+
+/* ---------- on its side: tiles left, image middle, bar down the right ---------- */
+@media (orientation: landscape) {
+  .phone-layout {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "chips chips chips" "pager stage bar";
+  }
+  .pager { height: auto; min-height: 0; }
+  .bar { flex-direction: column; justify-content: center; }
+  .bar .mutate, .bar .mutate:hover:not(:disabled) { width: 52px; padding: 0; font-size: 0; }
+  .bar .mutate svg { width: 22px; height: 22px; }
+  .phone-layout.sheet-open { grid-template-rows: auto minmax(0, 1fr); }
+  /* The sheet takes the tiles' column on the left, so the image stays in view. */
+  .sheet { right: auto; top: 0; width: min(380px, 45vw); max-height: none; border-radius: 0 18px 18px 0; border-top: 0; border-right: 1px solid var(--line-hi); }
+}
+.more-sheet .materials { margin: 0; }
+.more-sheet .materials .seg button { flex: 1 0 28%; }
+.more-sheet .materials .caption { margin: 8px 0 0; }
+
+/* Layer Forge's Layers section in the More sheet (docs/layers.md, Phones). */
+.phone-layers .layer-order { gap: 4px; }
+.phone-layers .layer-order .icon-btn { width: 34px; height: 34px; }
+.phone-layer-add { display: flex; gap: 8px; }
+.phone-layer-add > * { flex: 1; }
+
+/* Share stills (docs/review-stills.md, Phones). */
+.phone-stills { display: flex; flex-direction: column; gap: 10px; padding-bottom: 8px; }
+.phone-stills h3 { margin: 0; font-size: 15px; }
+.phone-stills .hint { margin: 0; }
+.phone-stills .seg { display: flex; gap: 6px; }
+.phone-stills .seg button { flex: 1; }
+.phone-stills .seg button.on { border-color: var(--accent); color: var(--accent); }

@@ -1,0 +1,11 @@
+{
+  "parts": [
+    { "title": "Getting started", "chapters": ["welcome", "install", "tour", "first-look"] },
+    { "title": "The core ideas", "chapters": ["looks-dials-forges", "ring", "locks-randomize", "undo", "color", "navigating", "format"] },
+    { "title": "The forges", "chapters": ["gradient-lab", "spheroid-forge", "texture-forge", "fractal-forge", "signal-rain", "fluid-lab", "layer-forge", "animation-forge", "studio-forge", "alien-forge"] },
+    { "title": "Working across forges", "chapters": ["pictures", "images", "motion"] },
+    { "title": "Saving and sharing", "chapters": ["library", "review-stills", "export-images", "export-video"] },
+    { "title": "On a phone", "chapters": ["phone"] },
+    { "title": "Reference", "chapters": ["shortcuts", "settings", "messages", "troubleshooting", "storage", "glossary"] }
+  ]
+}

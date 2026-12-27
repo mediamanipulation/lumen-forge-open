@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{title}}</title>
+<link rel="stylesheet" href="manual.css">
+<link rel="stylesheet" href="print.css" media="print">
+<script src="manual.js"></script>
+<script src="search-index.js" defer></script>
+</head>
+<body class="{{bodyClass}}">
+<a class="skip" href="#main">Skip to the text</a>
+<header class="bar">
+  <button class="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">
+    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>
+    Contents
+  </button>
+  <a class="brand" href="index.html"><span class="mark" aria-hidden="true"></span>Lumen Forge <span class="brand-sub">manual</span></a>
+  <span class="spacer"></span>
+  <button class="theme-btn" type="button" aria-label="Switch theme" title="Switch theme">
+    <svg class="moon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M16.5 12.6A7 7 0 0 1 7.4 3.5a7 7 0 1 0 9.1 9.1Z" fill="currentColor"/></svg>
+    <svg class="sun" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="3.6" fill="currentColor"/><path d="M10 1.8v2.4M10 15.8v2.4M1.8 10h2.4M15.8 10h2.4M4.2 4.2l1.7 1.7M14.1 14.1l1.7 1.7M4.2 15.8l1.7-1.7M14.1 5.9l1.7-1.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+</header>
+<div class="layout">
+  <aside id="sidebar" class="sidebar">
+    <div class="search" role="search">
+      <input class="search-input" type="search" placeholder="Search the manual" aria-label="Search the manual" autocomplete="off" spellcheck="false">
+      <div class="search-results" aria-live="polite" hidden></div>
+    </div>
+    <nav class="nav" aria-label="Contents">
+{{nav}}
+    </nav>
+  </aside>
+  <div class="scrim" hidden></div>
+  <main id="main" class="main">
+{{content}}
+    <footer class="foot">Lumen Forge {{version}} manual · built {{date}}</footer>
+  </main>
+</div>
+</body>
+</html>

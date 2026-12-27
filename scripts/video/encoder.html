@@ -1,0 +1,366 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Lumen Forge video encoder</title>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script type="module">
+  // Puts the recorded segments together, 1920 x 1080: each frame of the video is the segment's
+  // picture at that moment in its layout, with its caption or title written over it, encoded as
+  // H.264 and packed as an MP4 by Mediabunny (the app's own video export does the same). The file
+  // goes back to scripts/video/encode.mjs in chunks. With plan.stills it writes JPEGs of those
+  // moments instead, to look at a composition without encoding.
+  import { CanvasSource, Mp4OutputFormat, Output, Quality, StreamTarget, canEncodeVideo } from "/mediabunny.mjs";
+
+  const W = 1920, H = 1080;
+  const ACCENT = "#ffb547", TEXT = "#f2efe8";
+  const FONT = '"Segoe UI", system-ui, sans-serif';
+  /** Where the app's window sits in the picture, and the strip under it for the caption. */
+  const APP = { x: 60, y: 22, w: 1800, h: 950 };
+  const STRIP_Y = (APP.y + APP.h + H) / 2;
+  const DISSOLVE = 0.4, FADE = 0.5, CAPTION_FADE = 0.16, TITLE_FADE = 0.45;
+
+  const c = document.getElementById("c");
+  const g = c.getContext("2d", { alpha: false });
+  g.imageSmoothingQuality = "high";
+
+  // ----- pictures -----
+  const held = new Map();
+  async function picture(path) {
+    if (held.has(path)) return held.get(path);
+    const r = await fetch("/frames/" + path);
+    if (!r.ok) throw new Error(`no frame ${path}`);
+    const bmp = await createImageBitmap(await r.blob());
+    held.set(path, bmp);
+    if (held.size > 3) {
+      const [old] = held.keys();
+      held.get(old).close();
+      held.delete(old);
+    }
+    return bmp;
+  }
+
+  function backdrop() {
+    const b = new OffscreenCanvas(W, H);
+    const x = b.getContext("2d");
+    const lin = x.createLinearGradient(0, 0, 0, H);
+    lin.addColorStop(0, "#0a0a0e");
+    lin.addColorStop(1, "#14141b");
+    x.fillStyle = lin;
+    x.fillRect(0, 0, W, H);
+    const glow = x.createRadialGradient(W / 2, H + 200, 0, W / 2, H + 200, 900);
+    glow.addColorStop(0, "rgba(255,181,71,.10)");
+    glow.addColorStop(1, "rgba(255,181,71,0)");
+    x.fillStyle = glow;
+    x.fillRect(0, 0, W, H);
+    return b;
+  }
+  const BACK = backdrop();
+
+  function rounded(x, y, w, h, r) {
+    g.beginPath();
+    g.roundRect(x, y, w, h, r);
+  }
+
+  /** A picture in a rounded window with a shadow. */
+  function windowed(bmp, x, y, w, h, r) {
+    g.save();
+    g.shadowColor = "rgba(0,0,0,.6)";
+    g.shadowBlur = 40;
+    g.shadowOffsetY = 12;
+    g.fillStyle = "#0d0d12";
+    rounded(x, y, w, h, r);
+    g.fill();
+    g.restore();
+    g.save();
+    rounded(x, y, w, h, r);
+    g.clip();
+    g.drawImage(bmp, x, y, w, h);
+    g.restore();
+    g.strokeStyle = "rgba(255,255,255,.10)";
+    g.lineWidth = 1.5;
+    rounded(x, y, w, h, r);
+    g.stroke();
+  }
+
+  // ----- text -----
+  const font = (size, bold) => `${bold ? 700 : 600} ${size}px ${FONT}`;
+
+  /** `**x**` marks the app's own words: [{ s, on }] words and the spaces between them. */
+  function tokens(text) {
+    const out = [];
+    text.split("**").forEach((run, i) => {
+      for (const s of run.split(/(\s+)/)) if (s) out.push({ s, on: i % 2 === 1, space: /^\s+$/.test(s) });
+    });
+    return out;
+  }
+
+  function lines(text, size, maxW) {
+    const toks = tokens(text).map((t) => {
+      g.font = font(size, t.on);
+      return { ...t, w: g.measureText(t.space ? " " : t.s).width };
+    });
+    const wrap = (limit) => {
+      const out = [[]];
+      let w = 0;
+      for (const t of toks) {
+        if (w + t.w > limit && !t.space && out.at(-1).length) {
+          while (out.at(-1).at(-1)?.space) out.at(-1).pop();
+          out.push([]);
+          w = 0;
+        }
+        if (t.space && !out.at(-1).length) continue;
+        out.at(-1).push(t);
+        w += t.w;
+      }
+      return out.map((l) => ({ toks: l, w: l.reduce((a, t) => a + t.w, 0) }));
+    };
+    let ls = wrap(maxW);
+    // Two lines of about the same length read better than a long one and a short one.
+    if (ls.length === 2) {
+      const total = ls[0].w + ls[1].w;
+      for (let k = 0.52; k < 1; k += 0.04) {
+        const even = wrap(Math.min(maxW, total * k));
+        if (even.length === 2) {
+          ls = even;
+          break;
+        }
+      }
+    }
+    return ls;
+  }
+
+  /** Draws lines round (x, y): align "center" or "left"; y is the middle of the block. */
+  function write(ls, size, x, y, { align = "center", alpha = 1, shadow = false, gap = 1.3 } = {}) {
+    g.save();
+    g.globalAlpha = alpha;
+    g.textBaseline = "middle";
+    g.textAlign = "left";
+    if (shadow) {
+      g.shadowColor = "rgba(0,0,0,.85)";
+      g.shadowBlur = 14;
+      g.shadowOffsetY = 2;
+    }
+    const lh = size * gap;
+    let ly = y - ((ls.length - 1) * lh) / 2;
+    for (const l of ls) {
+      let lx = align === "center" ? x - l.w / 2 : x;
+      for (const t of l.toks) {
+        g.font = font(size, t.on);
+        g.fillStyle = t.on ? ACCENT : TEXT;
+        if (!t.space) g.fillText(t.s, lx, ly);
+        lx += t.w;
+      }
+      ly += lh;
+    }
+    g.restore();
+  }
+
+  /** How much of something that fades in after t0 and out before t1 shows at t. */
+  const shown = (t, t0, t1, fade) => Math.max(0, Math.min(1, (t - t0) / fade, (t1 - t) / fade));
+
+  function captionAt(seg, t) {
+    for (const cpt of seg.captions ?? []) {
+      const a = shown(t, cpt.t0, cpt.t1, CAPTION_FADE);
+      if (a > 0) return { text: cpt.text, alpha: a };
+    }
+    return null;
+  }
+
+  /** The caption in the strip under the app's window: one line, or two smaller ones. */
+  function strip(cpt) {
+    if (!cpt) return;
+    let size = 36, ls = lines(cpt.text, size, 1780);
+    if (ls.length > 1) {
+      size = 31;
+      ls = lines(cpt.text, size, 1700);
+    }
+    write(ls, size, W / 2, STRIP_Y, { alpha: cpt.alpha, gap: 1.26 });
+  }
+
+  // ----- layouts -----
+  const LAYOUTS = {
+    /** The app's window over the backdrop, the caption under it. */
+    desktop(seg, t, bmp) {
+      g.drawImage(BACK, 0, 0);
+      windowed(bmp, APP.x, APP.y, APP.w, APP.h, 12);
+      strip(captionAt(seg, t));
+    },
+    /** A still picture (an installer's page), as large as reads well, the caption under it. */
+    still(seg, t, bmp) {
+      g.drawImage(BACK, 0, 0);
+      const k = Math.min(APP.w / bmp.width, APP.h / bmp.height, seg.scale ?? 2);
+      const [w, h] = [bmp.width * k, bmp.height * k];
+      windowed(bmp, W / 2 - w / 2, APP.y + APP.h / 2 - h / 2, w, h, 8);
+      strip(captionAt(seg, t));
+    },
+    /** A phone on the left, the caption beside it. */
+    phone(seg, t, bmp) {
+      g.drawImage(BACK, 0, 0);
+      const h = 950, w = (h * bmp.width) / bmp.height, x = 250, y = (H - h) / 2;
+      g.save();
+      g.shadowColor = "rgba(0,0,0,.6)";
+      g.shadowBlur = 40;
+      g.shadowOffsetY = 12;
+      g.fillStyle = "#1c1c24";
+      rounded(x - 14, y - 14, w + 28, h + 28, 54);
+      g.fill();
+      g.restore();
+      g.strokeStyle = "#3a3a47";
+      g.lineWidth = 2;
+      rounded(x - 14, y - 14, w + 28, h + 28, 54);
+      g.stroke();
+      g.save();
+      rounded(x, y, w, h, 42);
+      g.clip();
+      g.drawImage(bmp, x, y, w, h);
+      g.restore();
+      const tx = x + w + 120;
+      g.save();
+      g.font = `700 24px ${FONT}`;
+      g.fillStyle = ACCENT;
+      g.textBaseline = "middle";
+      g.letterSpacing = "4px";
+      g.fillText("ON A PHONE", tx, 300);
+      g.restore();
+      const cpt = captionAt(seg, t);
+      if (cpt) {
+        const ls = lines(cpt.text, 50, W - tx - 90);
+        write(ls, 50, tx, 350 + (ls.length * 50 * 1.34) / 2, { align: "left", alpha: cpt.alpha, gap: 1.34 });
+      }
+    },
+    /** A picture filling the frame, with a caption low on it or a title in the middle. */
+    full(seg, t, bmp) {
+      const k = Math.max(W / bmp.width, H / bmp.height);
+      g.drawImage(bmp, (W - bmp.width * k) / 2, (H - bmp.height * k) / 2, bmp.width * k, bmp.height * k);
+      const cpt = captionAt(seg, t);
+      if (cpt) {
+        const scrim = g.createLinearGradient(0, 760, 0, H);
+        scrim.addColorStop(0, "rgba(0,0,0,0)");
+        scrim.addColorStop(1, "rgba(0,0,0,.78)");
+        g.save();
+        g.globalAlpha = cpt.alpha;
+        g.fillStyle = scrim;
+        g.fillRect(0, 760, W, H - 760);
+        g.restore();
+        write(lines(cpt.text, 50, 1640), 50, W / 2, 985, { alpha: cpt.alpha, shadow: true });
+      }
+      for (const ttl of seg.titles ?? []) {
+        const a = shown(t, ttl.t0, ttl.t1, TITLE_FADE);
+        if (a <= 0) continue;
+        g.save();
+        g.globalAlpha = 0.58 * a;
+        g.fillStyle = "#06060a";
+        g.fillRect(0, 0, W, H);
+        g.restore();
+        let size = ttl.size ?? 132;
+        g.font = `700 ${size}px ${FONT}`;
+        const tw = g.measureText(ttl.text).width;
+        if (tw > 1640) size = Math.floor((size * 1640) / tw);
+        g.save();
+        g.globalAlpha = a;
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.shadowColor = "rgba(0,0,0,.7)";
+        g.shadowBlur = 24;
+        g.font = `700 ${size}px ${FONT}`;
+        g.fillStyle = TEXT;
+        g.fillText(ttl.text, W / 2, ttl.sub ? 486 : 540);
+        g.shadowBlur = 0;
+        if (ttl.sub) {
+          g.fillStyle = ACCENT;
+          g.fillRect(W / 2 - 60, 486 + size * 0.62, 120, 5);
+        }
+        g.restore();
+        if (ttl.sub) write(lines(ttl.sub, 46, 1700), 46, W / 2, 486 + size * 0.62 + 78, { alpha: a, shadow: true });
+      }
+    },
+  };
+
+  /** The index of the last frame at or before t. */
+  function frameAt(frames, t) {
+    let lo = 0, hi = frames.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (frames[mid].t <= t) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  }
+
+  async function run(plan) {
+    const fps = plan.fps;
+    const counts = plan.segments.map((s) => Math.round(s.duration * fps));
+    const total = counts.reduce((a, b) => a + b, 0);
+    const starts = [];
+    counts.reduce((a, n) => (starts.push(a), a + n), 0);
+
+    let before = null; // the last picture of the segment before, to dissolve from
+    const compose = async (si, k) => {
+      const seg = plan.segments[si];
+      const t = k / fps;
+      const bmp = await picture(seg.frames[frameAt(seg.frames, t)].f);
+      LAYOUTS[seg.layout](seg, t, bmp);
+      if (before && t < DISSOLVE) {
+        g.save();
+        g.globalAlpha = 1 - t / DISSOLVE;
+        g.drawImage(before, 0, 0);
+        g.restore();
+      }
+      const T = (starts[si] + k) / fps, end = total / fps;
+      const black = Math.max(si === 0 ? 1 - T / FADE : 0, 1 - (end - T) / (FADE * 1.6));
+      if (black > 0) {
+        g.save();
+        g.globalAlpha = Math.min(1, black);
+        g.fillStyle = "#000";
+        g.fillRect(0, 0, W, H);
+        g.restore();
+      }
+    };
+
+    if (plan.stills) {
+      for (const T of plan.stills) {
+        let si = starts.findLastIndex((s) => s <= Math.round(T * fps));
+        if (si < 0) si = 0;
+        before = null;
+        await compose(si, Math.min(counts[si] - 1, Math.round(T * fps) - starts[si]));
+        const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.9));
+        await fetch(`/still-out?name=${encodeURIComponent(`${plan.segments[si].name}-${T}`)}`, { method: "POST", body: blob });
+      }
+      window.__done = { stills: plan.stills.length };
+      return;
+    }
+
+    const quality = new Quality({ bitrate: plan.bitrate, bitrateMode: "variable" });
+    if (!(await canEncodeVideo("avc", { width: W, height: H, quality, frameRate: fps }))) throw new Error("this browser can't encode H.264 at 1920 x 1080");
+    const sink = new WritableStream({
+      async write({ data, position }) {
+        const r = await fetch(`/out?pos=${position}`, { method: "POST", body: data });
+        if (!r.ok) throw new Error(`writing the file failed: ${r.status}`);
+      },
+    });
+    const output = new Output({ format: new Mp4OutputFormat({ fastStart: false }), target: new StreamTarget(sink, { chunked: true, chunkSize: 8 << 20 }) });
+    const source = new CanvasSource(c, { codec: "avc", quality, keyFrameInterval: 2 });
+    output.addVideoTrack(source, { frameRate: fps });
+    await output.start();
+    let i = 0;
+    for (let si = 0; si < plan.segments.length; si++) {
+      for (let k = 0; k < counts[si]; k++, i++) {
+        await compose(si, k);
+        await source.add(i / fps, 1 / fps);
+        if (i % 300 === 0) console.log(`progress ${i} / ${total}`);
+      }
+      before?.close();
+      before = await createImageBitmap(c);
+    }
+    await output.finalize();
+    window.__done = { frames: total, seconds: total / fps };
+  }
+
+  // Last, so that everything above exists.
+  try {
+    const plan = await (await fetch("/plan.json")).json();
+    await run(plan);
+  } catch (e) {
+    console.error(e);
+    window.__fail = String(e?.stack ?? e);
+  }
+</script>

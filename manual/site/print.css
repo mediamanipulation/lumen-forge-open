@@ -1,0 +1,80 @@
+/* Printing: any page (Ctrl+P) and print.html, which manual-pdf.mjs prints to the PDF.
+   Linked with media="print", so everything here applies on paper only. */
+
+:root {
+  --bg: #ffffff !important;
+  --panel: #f6f4ef !important;
+  --panel-2: #eeebe4 !important;
+  --raise: #ffffff !important;
+  --line: #ddd8ce !important;
+  --line-hi: #c9c3b7 !important;
+  --text: #1a1815 !important;
+  --muted: #5f5b54 !important;
+  --link: #8a5000 !important;
+  --shadow: none !important;
+  --tip: #0d7f69 !important;
+  --note: #9a5a00 !important;
+  --careful: #b8322a !important;
+  --b-windows: #2f68c7 !important;
+  --b-browser: #0d7f69 !important;
+  --b-device: #7c45c2 !important;
+  --measure: none !important;
+  color-scheme: light !important;
+}
+
+.bar, .sidebar, .search, .theme-btn, .menu-btn, .prevnext, .scrim, .skip { display: none !important; }
+
+html, body { background: #fff !important; }
+body { font-size: 10.5pt; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.layout { display: block; }
+.main { max-width: none; padding: 0; margin: 0; }
+.main p, .main ul, .main ol, .main h1, .main h2, .main h3, .main h4, .main .box, .main .in-chapter { max-width: none; }
+.main h1 { font-size: 22pt; }
+.main h2 { font-size: 15pt; margin-top: 1.6em; }
+.main h3 { font-size: 12pt; }
+a { text-decoration: none; }
+a.term { text-decoration: none; }
+
+/* keep things whole */
+h1, h2, h3, h4, .eyebrow, .box-title, .device-title { break-after: avoid; }
+figure, .box, .device, .in-chapter, pre, tr, kbd, .badge { break-inside: avoid; }
+.box, .device { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+ol.markers > li, .toc-chapter { break-inside: avoid; }
+p { orphans: 3; widows: 3; }
+
+/* figures fit the page */
+/* --ar (width over height, set by the build) narrows a tall or square figure so it's at most
+   160mm high and keeps its shape, instead of shrinking inside a box of the full width. */
+figure.shot img, figure.shot .print-poster { max-width: min(100%, calc(160mm * var(--ar, 100))); max-height: 160mm; object-fit: contain; object-position: left top; }
+figure.shot.phone .frame { width: 62mm; }
+figure.shot.phone.landscape .frame { width: 128mm; }
+figure.shot.phone .frame img, figure.shot.phone .frame .print-poster { width: 100%; max-height: none; }
+figure.shot figcaption { max-width: none; }
+
+/* clips: the poster, smaller than a screenshot (it's only a still), and a note that the clip plays online */
+figure.shot video { display: none !important; }
+figure.shot .print-poster { display: block; border-radius: 8px; border: 1px solid var(--line-hi); }
+figure.shot.clip .print-poster { max-width: min(100%, calc(110mm * var(--ar, 100))); max-height: 110mm; }
+
+/* a chapter's Related links stay with their heading */
+h2#related + ul, h2[id$="--related"] + ul { break-inside: avoid; }
+.print-only { display: inline; }
+
+/* Desktop and Phone one after the other */
+.pair { display: block; }
+.pair > .device + .device { margin-top: 1em; }
+
+.table-wrap { overflow: visible; }
+.in-chapter ul { columns: 2; }
+
+/* print.html: cover, contents, then each chapter on a new page */
+body.book .foot { display: none !important; }
+body.book .front .cover { min-height: 230mm; display: flex; flex-direction: column; justify-content: center; padding: 0; }
+body.book .book-contents { break-before: page; }
+body.book .book-contents h2 { border-top: 0; padding-top: 0; margin-top: 0; }
+.cover-mark { box-shadow: none; }
+body.book section.chapter { break-before: page; margin: 0; padding: 0; border: 0; }
+.toc { max-width: none; }
+/* the contents' 32 chapters fit on one page */
+body.book .book-contents .toc-chapter { line-height: 1.32; }
+body.book .book-contents .toc-part > .part-title { margin: 0.9em 0 0.25em; }

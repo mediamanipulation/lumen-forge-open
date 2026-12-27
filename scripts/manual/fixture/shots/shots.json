@@ -1,0 +1,6 @@
+{
+  "fx-a": { "file": "fx-a.png", "kind": "image", "w": 640, "h": 400, "markers": 3, "device": "desktop" },
+  "fx-phone": { "file": "fx-phone.png", "kind": "image", "w": 390, "h": 844, "markers": 0, "device": "phone" },
+  "fx-phone-wide": { "file": "fx-phone-wide.jpg", "kind": "image", "w": 844, "h": 390, "markers": 0, "device": "phone" },
+  "fx-clip": { "file": "fx-clip.mp4", "kind": "clip", "w": 320, "h": 200, "markers": 0, "poster": "fx-clip.jpg" }
+}

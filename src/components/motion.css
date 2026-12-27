@@ -1,0 +1,24 @@
+/* Play and the time bar on the main image (docs/animation.md). */
+.center .play {
+  position: absolute; left: 10px; bottom: 14px; z-index: 2;
+  width: 34px; height: 34px; padding: 0; border-radius: 99px; display: grid; place-items: center;
+  background: rgb(10 10 12 / 0.62); border: 1px solid rgb(255 255 255 / 0.14); color: #ece9e4;
+  backdrop-filter: blur(6px); cursor: pointer;
+}
+.center .play svg { width: 15px; height: 15px; fill: currentColor; }
+.center .play:hover { background: rgb(30 30 36 / 0.8); }
+.center .play[aria-pressed="true"] { color: var(--accent); }
+
+.center .timebar {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 8px; z-index: 1;
+  background: rgb(10 10 12 / 0.45); cursor: ew-resize; touch-action: none;
+}
+.center .timebar:hover { height: 18px; }
+.center .timebar-fill { height: 100%; background: var(--accent); opacity: 0.8; pointer-events: none; }
+/* On the right, above the centered nav hint so a long hint can't run into it. */
+.center .timebar-label {
+  position: absolute; right: 8px; bottom: 34px; font-size: 11px; color: #d8d5d0;
+  padding: 2px 8px; border-radius: 99px; background: rgb(10 10 12 / 0.62);
+  pointer-events: none; opacity: 0; transition: opacity 0.2s; font-variant-numeric: tabular-nums;
+}
+.center:hover .timebar-label, .center .timebar:hover .timebar-label { opacity: 1; }

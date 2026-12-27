@@ -1,0 +1,105 @@
+/* Studio Forge (docs/studio.md): the picture at the playhead, over the timeline. */
+.studio { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.studio-preview { flex: 1; min-height: 120px; container-type: size; display: grid; place-items: center; }
+.studio-picture { width: min(100cqw, 100cqh * var(--a)); aspect-ratio: var(--a); cursor: default; }
+.studio-picture canvas { display: block; width: 100%; height: 100%; }
+
+.studio-timeline {
+  --row: 46px;
+  flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; position: relative;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px 10px;
+  user-select: none;
+}
+.studio-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.studio-bar .studio-gap { flex: 1; }
+.studio-play svg { width: 11px; height: 11px; }
+.studio-play[aria-pressed="true"] { color: var(--accent); }
+.studio-time { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 108px; text-align: center; font-size: 12px; }
+.studio-zoom { display: flex; gap: 2px; }
+.studio-zoom button.on { color: var(--accent); }
+
+.studio-body { display: flex; min-width: 0; }
+.studio-heads { flex-shrink: 0; width: 44px; }
+.studio-ruler-pad { height: 22px; }
+.studio-head {
+  height: var(--row); display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 6px;
+  color: var(--muted); font-size: 12px; border-top: 1px solid var(--line);
+}
+.studio-head.off span { opacity: 0.4; }
+.track-eye { width: 20px; height: 20px; padding: 0; background: transparent; border-color: transparent; box-shadow: none; color: var(--muted); font-size: 10px; }
+.track-eye[aria-pressed="true"] { color: var(--cool); }
+
+.studio-scroll { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; border-left: 1px solid var(--line); }
+.studio-content { position: relative; min-width: 100%; }
+.studio-ruler { position: relative; height: 22px; cursor: ew-resize; touch-action: none; background: var(--panel-2); }
+.studio-mark {
+  position: absolute; top: 0; bottom: 0; padding: 3px 0 0 4px; font-size: 10.5px; color: var(--muted);
+  border-left: 1px solid var(--line-hi); font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap;
+}
+.studio-lanes { position: relative; height: calc(var(--row) * 5); touch-action: none; }
+.studio-lane { position: absolute; left: 0; right: 0; height: var(--row); border-top: 1px solid var(--line); }
+.studio-lane:nth-child(odd) { background: rgb(255 255 255 / 0.018); }
+.studio-lane.off { background: repeating-linear-gradient(135deg, transparent 0 6px, rgb(255 255 255 / 0.03) 6px 12px); }
+.studio-end { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed var(--line-hi); pointer-events: none; }
+.studio-playhead {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-left: 2px solid var(--accent);
+  pointer-events: none; z-index: 3; will-change: transform;
+}
+.studio-playhead::before {
+  content: ""; position: absolute; left: -7px; top: 0; border: 6px solid transparent; border-top: 8px solid var(--accent);
+}
+.studio-empty { position: absolute; left: 70px; bottom: 96px; margin: 0; pointer-events: none; }
+
+.clip {
+  position: absolute; height: calc(var(--row) - 6px); border-radius: 6px; overflow: hidden;
+  display: flex; align-items: center; gap: 6px; padding-right: 8px;
+  background: #2a3140; border: 1px solid #4b5568; color: var(--text); cursor: grab; touch-action: none;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+}
+.clip:hover { border-color: #7b879c; }
+.clip.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 1px 6px rgb(0 0 0 / 0.5); z-index: 2; }
+.clip.off { opacity: 0.4; }
+.clip-thumb { flex-shrink: 0; width: 52px; height: 100%; display: block; background: #000; pointer-events: none; }
+.clip-name { flex: 1; min-width: 0; padding-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; pointer-events: none; position: relative; z-index: 1; }
+.clip-thumb + .clip-name { padding-left: 0; }
+.clip-len { flex-shrink: 0; color: #b9c0cc; font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: none; position: relative; z-index: 1; }
+/* How it arrives and how it leaves: a wedge as long as the transition. */
+.clip-tin, .clip-tout { position: absolute; top: 0; bottom: 0; pointer-events: none; }
+.clip-tin { left: 0; background: linear-gradient(to bottom right, rgb(255 181 71 / 0.55) 0 49%, transparent 50%); }
+.clip-tout { right: 0; background: linear-gradient(to bottom left, rgb(94 230 200 / 0.5) 0 49%, transparent 50%); }
+.clip-edge { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 2; }
+.clip-edge.start { left: 0; }
+.clip-edge.end { right: 0; }
+.clip-edge:hover, .clip.on .clip-edge { background: rgb(255 255 255 / 0.22); }
+
+/* + Add clip: opens upwards from the toolbar. */
+.add-clip-menu { position: fixed; width: 340px; max-height: min(70vh, 560px); overflow-y: auto; z-index: 30; }
+.add-clip-forges { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.add-clip-looks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 4px 2px 2px; }
+.add-clip-looks button { padding: 0; aspect-ratio: 1; overflow: hidden; border-radius: 6px; border: 1px solid var(--line-hi); background: #000; }
+.add-clip-looks button:hover:not(:disabled) { border-color: var(--accent); }
+.add-clip-looks button:disabled { opacity: 0.35; }
+.add-clip-looks img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.add-clip-menu .hint { padding: 0 8px 6px; margin: 0; }
+.add-clip-menu > button, .add-clip-forges button { justify-content: flex-start; }
+
+/* The panel. */
+.studio-summary { margin: 0; font-variant-numeric: tabular-nums; }
+.studio-clip-top { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 12px; }
+.studio-clip-thumb { width: 84px; flex-shrink: 0; background: #000; border-radius: 6px; overflow: hidden; border: 1px solid var(--line-hi); }
+.studio-clip-thumb canvas { display: block; width: 100%; height: 100%; }
+.studio-clip-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.studio-clip-name label { color: #cfccc6; }
+.studio-clip input[type="text"], .studio-num input {
+  background: var(--raise); border: 1px solid var(--line-hi); border-radius: 7px; padding: 5px 8px; min-width: 0;
+}
+.studio-clip input[type="text"] { width: 100%; }
+.studio-num { display: flex; align-items: center; gap: 8px; }
+.studio-num label { flex: 1; color: #cfccc6; }
+.studio-num input { width: 84px; text-align: right; font-variant-numeric: tabular-nums; }
+.studio-num .val { color: var(--muted); font-size: 12px; }
+.studio-clip-look { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+
+@media (max-width: 900px) {
+  .studio-preview { flex: none; height: 56vw; }
+}

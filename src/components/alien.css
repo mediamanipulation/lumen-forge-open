@@ -1,0 +1,11 @@
+/* Alien Forge's surface thumbnails (docs/alien.md). */
+.surfaces { margin-bottom: 12px; }
+.surface-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.surface-grid button { display: block; align-self: start; padding: 0 0 3px; background: transparent; border: 0; box-shadow: none; border-radius: 7px; color: var(--muted); font-size: 11px; line-height: 1.2; text-align: center; white-space: normal; }
+.surface-grid button:hover { color: var(--text); }
+.surface-grid canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 6px; margin-bottom: 4px; background: #000; outline: 1px solid var(--line-hi); outline-offset: -1px; }
+.surface-grid button.on { color: var(--text); }
+.surface-grid button.on canvas { outline: 2px solid var(--accent); outline-offset: 0; }
+.quick-materials { margin-bottom: 12px; }
+.quick-materials .seg { flex-wrap: wrap; }
+.quick-materials .seg button { flex: 1 0 30%; }

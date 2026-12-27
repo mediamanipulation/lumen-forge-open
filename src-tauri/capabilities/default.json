@@ -1,0 +1,19 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Main window: save/open dialogs and reading/writing the files the user picks, opening the online manual, and full screen for the viewer (WebView2 refuses the page's own full-screen request, so the viewer sets the window's). There is deliberately no fs:scope: each file picked in a save or open dialog is added to the fs scope for that one path, and a folder picked in the open dialog is added too (the files directly inside it), so the page can't touch any file or folder the user didn't choose; fs:allow-exists is limited to those picked paths by the same scope. The opener may open only the manual's address (https://mediamanipulation.com/lumen/manual/ and its pages) in the default browser: no other URL, no files.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "dialog:allow-save",
+    "dialog:allow-open",
+    "fs:allow-write-file",
+    "fs:allow-read-file",
+    "fs:allow-exists",
+    "core:window:allow-set-fullscreen",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://mediamanipulation.com/lumen/manual/*" }]
+    }
+  ]
+}

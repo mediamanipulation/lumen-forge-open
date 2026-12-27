@@ -1,0 +1,71 @@
+.viewer {
+  position: fixed; inset: 0; z-index: 60; background: #000; color: #fff; overflow: hidden;
+  display: grid; place-items: center; user-select: none; outline: none;
+}
+.viewer[data-idle="true"] { cursor: none; }
+.viewer-pic {
+  position: relative; width: min(100vw, calc(100vh * var(--a, 1))); aspect-ratio: var(--a, 1);
+  max-height: 100vh;
+}
+.viewer-pic canvas, .viewer-pic-img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.viewer-pic-img { object-fit: fill; }
+.viewer-pic-img.still { object-fit: contain; }
+.viewer-note {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 10px 16px;
+  border-radius: 8px; background: rgb(0 0 0 / 0.7); font-size: 15px; text-align: center;
+}
+.viewer-controls { position: absolute; inset: 0; pointer-events: none; opacity: 1; transition: opacity 0.2s; }
+.viewer[data-idle="true"] .viewer-controls { opacity: 0; }
+.viewer[data-idle="true"] .viewer-controls * { pointer-events: none !important; }
+.viewer-controls button { pointer-events: auto; }
+.viewer-top {
+  position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 10px; padding: 14px 18px;
+  background: linear-gradient(rgb(0 0 0 / 0.65), transparent);
+}
+.viewer-pos { font-size: 14px; }
+.viewer-verdict { font-size: 15px; font-weight: 600; }
+.viewer-verdict.keep { color: #5ad37a; }
+.viewer-verdict.reject { color: #ef6a6a; }
+.viewer-top .grow { flex: 1; }
+.viewer-bottom {
+  position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 10px; padding: 36px 18px 14px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.75));
+}
+.viewer-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.viewer-name { font-size: 15px; font-weight: 600; }
+.viewer-forge { font-size: 13px; opacity: 0.7; }
+.viewer-row .grow { flex: 1; }
+.viewer-done { font-size: 14px; color: #5ad37a; }
+.viewer-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; pointer-events: auto; }
+.viewer-strip-item {
+  position: relative; flex: 0 0 auto; width: 64px; height: 64px; padding: 0 0 4px; border: 2px solid transparent; border-radius: 6px;
+  background: #111; overflow: hidden; cursor: pointer; pointer-events: auto;
+}
+.viewer-strip-item img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.viewer-strip-item.current { border-color: #fff; }
+.viewer-strip-item .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; }
+.viewer-strip-item.keep .bar { background: #3fbf63; }
+.viewer-strip-item.reject .bar { background: #e04e4e; }
+.viewer-nav {
+  position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 72px; font-size: 30px; line-height: 1;
+  border: 0; border-radius: 8px; background: rgb(0 0 0 / 0.4); color: #fff; cursor: pointer;
+}
+.viewer-nav:disabled { opacity: 0.25; cursor: default; }
+.viewer-prev { left: 12px; }
+.viewer-next { right: 12px; }
+.viewer-flash {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 160px; line-height: 1; pointer-events: none;
+  text-shadow: 0 0 40px rgb(0 0 0 / 0.6);
+}
+.viewer-flash.keep { color: #5ad37a; }
+.viewer-flash.reject { color: #ef6a6a; }
+
+/* Taps and swipes are the viewer's own (a touch on a computer's screen too, whichever input came last);
+   the strip scrolls sideways under a finger. */
+.viewer { touch-action: none; }
+.viewer-strip { touch-action: pan-x; }
+/* On a phone, and after a touch elsewhere, the buttons are finger-sized. */
+.viewer[data-fingers] .viewer-controls button { min-height: 44px; min-width: 44px; padding: 0 14px; font-size: 15px; }
+.viewer[data-fingers] .viewer-strip-item { min-height: 0; min-width: 0; width: 56px; height: 56px; padding: 0 0 4px; }
+.viewer[data-fingers] .viewer-top { padding-top: calc(10px + env(safe-area-inset-top)); }
+.viewer[data-fingers] .viewer-bottom { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }

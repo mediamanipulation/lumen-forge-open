@@ -1,0 +1,6 @@
+{
+  "parts": [
+    { "title": "Getting started", "chapters": ["one"] },
+    { "title": "Reference", "chapters": ["glossary"] }
+  ]
+}

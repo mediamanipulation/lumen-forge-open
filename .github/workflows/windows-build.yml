@@ -1,0 +1,42 @@
+name: Windows build
+
+# Builds the .exe (NSIS) and .msi installers on a Windows runner.
+# Run it from the Actions tab ("Run workflow"), or push a tag like v0.1.0.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci
+
+      - name: Validate shaders
+        shell: bash
+        run: |
+          choco install glslang -y --no-progress || echo "glslang unavailable; skipping"
+          if command -v glslangValidator >/dev/null; then npm run check:shaders; fi
+
+      - run: npx tauri build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lumen-forge-windows
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi
